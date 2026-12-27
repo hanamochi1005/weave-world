@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="fd08ee598e54">
+<meta name="wyw-build" content="fad1b4e9c90b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3725,6 +3725,9 @@ html body .article-row>.actions>button[data-world-move]{display:none!important}
 html body .rel-fs .rel-fs-close{display:grid!important;place-items:center;background:transparent!important;border:none!important;border-radius:0!important;box-shadow:none!important}
 html body .rel-fs .rel-fs-zoom button{display:grid!important;place-items:center}
 html body #relFsResetLayout,html body #worldRelFsResetLayout{display:none!important}
+/* B 關係圖底部拖動提示用不到（B 不能拖動移動角色），角色／世界全屏都隱藏，A 保留
+   （造物主 2026-12-28 指定） */
+html body .rel-fs .rel-fs-hint{display:none!important}
 /* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
 .drag-handle,.quickbar-drag-handle{display:none!important}
 .drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
@@ -4304,7 +4307,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='fd08ee598e54';
+var BUILD_STAMP='fad1b4e9c90b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
