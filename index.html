@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="9bf0a9ab4520">
+<meta name="wyw-build" content="e362e8de62af">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3888,6 +3888,9 @@ function isEditControl(el){
  return false;
 }
 function allowedInput(el){
+ // B 下拉式選單開放使用（排序/篩選等瀏覽用）：選擇只影響本機顯示，
+ // 內容保存仍被上方 Storage 攔截擋下，不寫回公開資料
+ if(el.tagName==='SELECT')return true;
  if(el.type==='search')return true;
  var ph=el.getAttribute('placeholder')||'';
  if(/搜尋|篩選/.test(ph))return true;
@@ -3913,6 +3916,12 @@ function scan(root){
   if(el.closest('#wywSyncPanel'))return;
   if(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'){
    if(el.type==='file'&&el.id!=='userFontFiles'){el.classList.add('wyw-readonly-hidden');return;}
+   if(el.tagName==='SELECT'){
+    // 下拉選單一律開放：解除先前唯讀掃描加上的 disabled（動態新增的也一樣）
+    el.disabled=false;el.removeAttribute('disabled');
+    el.classList.remove('wyw-readonly-hidden');
+    return;
+   }
    if(!allowedInput(el)){el.disabled=true;el.readOnly=true;}
    return;
   }
@@ -3921,6 +3930,8 @@ function scan(root){
  document.querySelectorAll('[data-page="gallery"],[data-page="palette"]').forEach(function(el){el.classList.add('wyw-readonly-hidden');});
 }
 document.addEventListener('click',function(e){
+ // 下拉選單點擊照常（即使外層 label 文字含編輯字樣也不攔）
+ if(e.target.closest&&e.target.closest('select,option'))return;
  var el=e.target.closest('button,a,label');
  if(el&&isEditControl(el)){e.preventDefault();e.stopPropagation();}
 },true);
@@ -3992,7 +4003,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='9bf0a9ab4520';
+var BUILD_STAMP='e362e8de62af';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
