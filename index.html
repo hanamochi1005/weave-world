@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="fad1b4e9c90b">
+<meta name="wyw-build" content="d72c404748c4">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3728,6 +3728,19 @@ html body #relFsResetLayout,html body #worldRelFsResetLayout{display:none!import
 /* B 關係圖底部拖動提示用不到（B 不能拖動移動角色），角色／世界全屏都隱藏，A 保留
    （造物主 2026-12-28 指定） */
 html body .rel-fs .rel-fs-hint{display:none!important}
+/* B 管理操作卡片收合：刪除／匯出／編輯按鈕隱藏後，裝按鈕的整列
+   .admin-actions 還在（width:100% 換行＋flex gap），加上標題列 margin
+   與 footer padding-top，卡片只剩標題與最後更新卻留大片空白、排版跑位
+   （造物主 2026-12-28 截圖）。B 把按鈕列整列拿掉、間距收緊，
+   卡片只留標題＋最後更新，高度自然收合。書籍／角色織譜的
+   .management-actions-card 只有編輯按鈕、沒有最後更新，B 整張隱藏。 */
+html body #encyAdminSection .admin-actions,
+html body #worldAdminSection .admin-actions{display:none!important}
+html body #encyAdminSection .section-head,
+html body #worldAdminSection .section-head{margin-bottom:8px!important}
+html body #encyAdminSection .ency-entry-footer,
+html body #worldAdminSection .ency-entry-footer{padding-top:0!important;margin-top:0!important}
+html body .management-actions-card{display:none!important}
 /* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
 .drag-handle,.quickbar-drag-handle{display:none!important}
 .drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
@@ -4307,7 +4320,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='fad1b4e9c90b';
+var BUILD_STAMP='d72c404748c4';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
