@@ -3695,6 +3695,14 @@ html.welcome-mode .content {
 [data-settings-target="profile"],[data-settings-target="quotes"],[data-settings-target="data"]{display:none!important}
 #settings-profile,#settings-quotes,#settings-data{display:none!important}
 .wyw-readonly-hidden{display:none!important}
+/* B 版右上角頭像：迎賓頁與主畫面、手機與電腦都要顯示（原 App 迎賓頁會藏 topbar） */
+.profile-wrap{display:flex!important;align-items:center;justify-content:center}
+html.welcome-mode .topbar{display:flex!important;position:fixed;top:0;left:0;right:0;height:64px;border:0;background:transparent;backdrop-filter:none;z-index:60;pointer-events:none}
+html.welcome-mode .topbar-left,html.welcome-mode .history-actions{display:none!important}
+html.welcome-mode .top-actions{display:flex!important;margin-left:auto}
+html.welcome-mode .profile-wrap{display:flex!important;pointer-events:auto;margin-left:auto}
+.profile-menu{max-width:calc(100vw - 24px);max-height:calc(100dvh - 84px)}
+@media(max-width:640px){html.welcome-mode .topbar{padding:0 12px}.profile-menu{right:0;width:min(250px,calc(100vw - 24px))}}
 </style>
 <script id="wyw-viewer-readonly">
 (function(){
