@@ -1,0 +1,31 @@
+{
+  "books": [],
+  "worlds": [],
+  "roles": [],
+  "encyclopediaEntries": [],
+  "articles": [],
+  "folders": [],
+  "links": [],
+  "relationships": [],
+  "relLayout": {},
+  "inspirations": [],
+  "quotes": [],
+  "settings": {
+    "theme": "light",
+    "bgLight": "#F1F1F1",
+    "textLight": "#3D3D3D",
+    "dialogueLight": "#A05A2C",
+    "highlightLight": "#DADADA",
+    "menuBgLight": "#E7E7E7",
+    "bgDark": "#1E1E1E",
+    "textDark": "#E6E6E6",
+    "dialogueDark": "#D6B99B",
+    "highlightDark": "#5A5143",
+    "highlight": "#DADADA",
+    "quoteLight": "#ECECEC",
+    "quoteDark": "#30322e",
+    "fontSize": 16,
+    "interfaceFontSize": 16,
+    "lineHeight": 1.5
+  }
+}
