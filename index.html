@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="3472a08b9de8">
+<meta name="wyw-build" content="744ce9ac1639">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3779,7 +3779,19 @@ function hashDb(db){
  for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=((h1<<5)+h1+c)>>>0;h2=((h2<<5)+h2+c)>>>0;}
  return s.length+':'+h1.toString(36)+':'+h2.toString(36);
 }
+// 關係圖座標版本：舊版公開資料只帶 relLayout 座標、漏帶 relLayoutV3 旗標，
+// 原程式 ensureRelLayout() 會誤認座標未遷移，每次開啟把節點再平移
+// （x+460、y+92）推到框外。舊公開檔的座標其實已是 A 遷移好的 V3 座標，
+// 旗標欄位整個缺席（undefined）時補上 V3；新版公開資料會明確寫 true/false，
+// 真的是舊版座標（false）時不攔，讓原程式照常遷移一次顯示。
+function normalizeRelLayoutFlag(db){
+ if(db&&typeof db==='object'&&db.relLayoutV3===undefined&&db.relLayoutV2===undefined){
+  db.relLayoutV3=true;
+ }
+ return db;
+}
 function applyPublicDb(pubDb){
+ normalizeRelLayoutFlag(pubDb);
  // 本機外觀/字型設定保留，更新資料不清除；名稱維持「訪客」
  pubDb.settings=Object.assign({},pubDb.settings||{},readLocalSettings(),
   {displayName:'訪客',profileImageUrl:''});
@@ -3866,7 +3878,7 @@ function applyUpdate(){
 window.__wywViewerSync={checkForUpdate:checkForUpdate,applyUpdate:applyUpdate,
  state:currentSyncState,hashDb:hashDb,
  readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,
- normalizedReadingGroups:normalizedReadingGroups,
+ normalizedReadingGroups:normalizedReadingGroups,normalizeRelLayoutFlag:normalizeRelLayoutFlag,
  getLoadedHash:function(){return loadedHash;}};
 // 只讀同倉庫 public-data.json（相對路徑，不寫死 owner，改 GitHub 名稱也不受影響），載入後才讓 App 初始化
 try{
@@ -3884,8 +3896,9 @@ Storage.prototype.getItem=function(k){
   var raw=origGet.call(this,KEY);
   if(raw===readingGetCacheText)return readingGetCacheVal;
   var db=null;try{db=JSON.parse(raw||'null')}catch(e){}
-  // 載入時套用目前裝置的文章閱讀組（公開資料讀不到、用本機舊資料時也套對組）
-  var out=db?JSON.stringify(applyReadingForDevice(db)):raw;
+  // 載入時套用目前裝置的文章閱讀組（公開資料讀不到、用本機舊資料時也套對組）；
+  // 本機舊資料若是漏旗標的舊公開檔，同樣補關係圖座標版本旗標，節點不跑出框外
+  var out=db?JSON.stringify(applyReadingForDevice(normalizeRelLayoutFlag(db))):raw;
   readingGetCacheText=raw;readingGetCacheVal=out;
   return out;
  }
@@ -4054,7 +4067,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='3472a08b9de8';
+var BUILD_STAMP='744ce9ac1639';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
