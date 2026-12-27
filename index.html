@@ -3785,6 +3785,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+<script id="wyw-service-worker">
+(function(){
+'use strict';
+// 離線快取：有網路打開過一次後，沒網路也能打開；頁面 network-first，不被舊快取卡住
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+ window.addEventListener('load',function(){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+ });
+}
+})();
+</script>
 <script id="wyw-json-import-no-create">
 (function(){
 'use strict';
