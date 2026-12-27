@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="f0c6ddbb1180">
+<meta name="wyw-build" content="b9ee9d62fde1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3704,6 +3704,9 @@ html.welcome-mode .content {
 [data-settings-target="profile"],[data-settings-target="quotes"],[data-settings-target="data"]{display:none!important}
 #settings-profile,#settings-quotes,#settings-data{display:none!important}
 .wyw-readonly-hidden{display:none!important}
+/* B 不能拖移排序：拖曳把手不顯示，拖曳列不顯示抓取游標 */
+.drag-handle{display:none!important}
+.drag-sort-row,.order-editor-draggable{cursor:default!important}
 /* B 版右上角頭像：迎賓進入畫面不顯示（維持原 App 行為），進入主畫面後手機與電腦都顯示 */
 .profile-wrap{display:flex!important;align-items:center;justify-content:center}
 .welcome-mode .profile-wrap{display:none!important}
@@ -3859,9 +3862,11 @@ Storage.prototype.setItem=function(k,v){
  return origSet.call(this,k,v);
 };
 Storage.prototype.removeItem=function(k){if(this===localStorage&&k===APP_KEY)return;return origRemove.call(this,k);};
-var EDIT_RE=/新增|編輯|刪除|保存|匯入|清空|移除|登記|串聯|永久刪除|上傳|建立|恢復預設|進入回收|確定清理|插入|複製色|調整順序|管理分類|新增文案|新增欄位|新增項目|新增關係|新增世界|新增百業|新增角色|新增書籍/;
+var EDIT_RE=/新增|編輯|刪除|移動|匯出|保存|匯入|清空|移除|登記|串聯|永久刪除|上傳|建立|恢復預設|進入回收|確定清理|插入|複製色|調整順序|管理分類|新增文案|新增欄位|新增項目|新增關係|新增世界|新增百業|新增角色|新增書籍/;
 var ALLOW_RE=/搜尋|篩選|主題|返回|閱讀|目錄|複製指令|上一頁|下一頁|關閉|取消|展開|收合/;
-var EDIT_ID_RE=/^(add|edit|delete|save|clear|backup|restore|openTrash|emptyTrash|create|remove|insert|upload)/i;
+var EDIT_ID_RE=/^(add|edit|delete|save|clear|backup|restore|openTrash|emptyTrash|create|remove|insert|upload|export|move|rename|order|enterEdit)/i;
+var EDIT_ID_CAMEL_RE=/(Delete|Export|Move|Edit)([A-Z]|$)/;
+var EDIT_DATA_RE=/^data-(.*-)?(edit|delete|move|export|up|down)(-|$)/;
 function isEditControl(el){
  if(!el||el.nodeType!==1)return false;
  if(el.id==='openProfileSettings'||el.id==='profileAvatarButton')return false;
@@ -3871,7 +3876,9 @@ function isEditControl(el){
  if(page==='gallery'||page==='palette')return true;
  var target=el.getAttribute&&el.getAttribute('data-settings-target');
  if(target==='profile'||target==='quotes'||target==='data')return true;
- if(el.id&&EDIT_ID_RE.test(el.id))return true;
+ if(el.id&&(EDIT_ID_RE.test(el.id)||EDIT_ID_CAMEL_RE.test(el.id)))return true;
+ if(el.attributes){for(var i=0;i<el.attributes.length;i++){
+  if(EDIT_DATA_RE.test(el.attributes[i].name))return true;}}
  var text=(el.textContent||'').trim();
  var label=(el.getAttribute&&((el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')))||'';
  if(ALLOW_RE.test(text)&&!EDIT_RE.test(text))return false;
@@ -3887,8 +3894,19 @@ function allowedInput(el){
  if(['themeSelect','quickInterfaceTheme','quickSiteFont','quickInterfaceFontSize','quickArticleFontSize','quickArticleLineHeight','quickWordMode'].includes(el.id))return true;
  return false;
 }
+function inAllowedSettings(el){
+ return !!(el&&el.closest&&el.closest('#settings-appearance,#settings-reading,#settings-fonts,.profile-quick-controls'));
+}
 function scan(root){
  var nameEl=document.getElementById('menuProfileName');
+ // B 的「手動排序」更名為「默認排序」（只改顯示文字，排序值不變）
+ document.querySelectorAll('option').forEach(function(opt){
+  if((opt.textContent||'').trim()==='手動排序')opt.textContent='默認排序';
+ });
+ // B 不能拖移排序：內容區元素一律不可拖曳（外觀/字體等本機設定區除外）
+ document.querySelectorAll('[draggable="true"]').forEach(function(el){
+  if(!inAllowedSettings(el))el.draggable=false;
+ });
  if(nameEl&&nameEl.textContent!=='訪客')nameEl.textContent='訪客';
  (root||document).querySelectorAll('button,a,label,input,textarea,select').forEach(function(el){
   if(el.closest('#wywSyncPanel'))return;
@@ -3905,6 +3923,25 @@ document.addEventListener('click',function(e){
  var el=e.target.closest('button,a,label');
  if(el&&isEditControl(el)){e.preventDefault();e.stopPropagation();}
 },true);
+// B 不能拖移排序（不給瀏覽者移動內容位置）：
+// - 拖曳把手：pointerdown/mousedown 直接攔下，拖曳排序不會啟動
+// - 長按卡片拖移：攔下卡片 pointerdown 傳播，原程式長按計時不會啟動；
+//   不 preventDefault，點按開啟閱讀與捲動照常
+// - HTML5 拖曳：dragstart/dragover/drop 一律擋下（本機外觀/字體設定區除外）
+['pointerdown','mousedown'].forEach(function(type){
+ document.addEventListener(type,function(e){
+  var t=e.target;if(!t||!t.closest||inAllowedSettings(t))return;
+  if(t.closest('.drag-handle')){e.preventDefault();e.stopPropagation();return;}
+  if(type==='pointerdown'&&t.closest('[data-open],[data-encyclopedia-open]')&&
+     !t.closest('button,a,input,textarea,select,label'))e.stopPropagation();
+ },true);
+});
+['dragstart','dragover','drop'].forEach(function(type){
+ document.addEventListener(type,function(e){
+  var t=e.target;if(t&&t.closest&&inAllowedSettings(t))return;
+  e.preventDefault();e.stopPropagation();
+ },true);
+});
 function start(){
  ensureSyncButtons();
  scan(document);
@@ -3937,7 +3974,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='f0c6ddbb1180';
+var BUILD_STAMP='b9ee9d62fde1';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
