@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="1d1aae02bf4b">
+<meta name="wyw-build" content="fd08ee598e54">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3719,6 +3719,12 @@ html body .article-row>.actions>button[data-role-article-delete],
 html body .article-row>.actions>button[data-role-move],
 html body .article-row>.actions>button[data-world-article-delete],
 html body .article-row>.actions>button[data-world-move]{display:none!important}
+/* B 角色關係全屏：關閉 X 與縮放 +/-、百分比是瀏覽操作，永遠顯示可按；
+   「重設位置」是編輯功能，隱藏。關閉按鈕只要 X 本身：透明底、
+   無邊框圓圈、無陰影（造物主 2026-12-28 指定），不沿用原程式圓形底。 */
+html body .rel-fs .rel-fs-close{display:grid!important;place-items:center;background:transparent!important;border:none!important;border-radius:0!important;box-shadow:none!important}
+html body .rel-fs .rel-fs-zoom button{display:grid!important;place-items:center}
+html body #relFsResetLayout,html body #worldRelFsResetLayout{display:none!important}
 /* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
 .drag-handle,.quickbar-drag-handle{display:none!important}
 .drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
@@ -4014,8 +4020,25 @@ var EDIT_ID_CAMEL_RE=/(Delete|Export|Move|Edit)([A-Z]|$)/;
 // data-remove-archive-category、data-unlink、data-restore-trash 等都涵蓋；
 // data-no-unsaved-guard 的 unsaved 不是 save 分段，不會誤傷下拉選單
 var EDIT_DATA_RE=/^data-(.*-)?(edit|delete|del|move|export|up|down|insert|save|remove|add|create|rename|upload|import|clear|unlink|restore|permanent)(-|$)/;
+// 角色關係全屏的關閉 X（文字「×」）與放大「＋」會被下方單字規則
+// /^[＋+↑↓✕×刪]$/ 誤判成編輯按鈕藏掉（造物主 2026-12-28 截圖：
+// B 無 X、無縮放 +，只剩 － 與百分比）。這幾顆是瀏覽操作，永遠保留；
+// 同畫面的「重設位置」是編輯功能，不在此列，照常隱藏。
+var REL_FS_KEEP_IDS=['relFsClose','worldRelFsClose','relFsZoomIn','relFsZoomOut',
+ 'relFsZoomPct','worldRelFsZoomIn','worldRelFsZoomOut','worldRelFsZoomPct'];
+function isRelFsKeep(el){
+ if(!el||el.nodeType!==1)return false;
+ if(REL_FS_KEEP_IDS.indexOf(el.id)>=0)return true;
+ if(el.classList&&el.classList.contains('rel-fs-close'))return true;
+ if(el.closest&&el.closest('.rel-fs-zoom'))return true;
+ // 其他叉叉關閉按鈕（aria-label 關閉、文字 ×/✕）同樣是瀏覽操作，不誤藏
+ var aria=(el.getAttribute&&el.getAttribute('aria-label'))||'';
+ if(/^關閉/.test(aria)&&/^[×✕]$/.test((el.textContent||'').trim()))return true;
+ return false;
+}
 function isEditControl(el){
  if(!el||el.nodeType!==1)return false;
+ if(isRelFsKeep(el))return false;
  if(el.id==='openProfileSettings'||el.id==='profileAvatarButton')return false;
  if(el.id==='wywViewerSyncPill'||el.id==='wywViewerSyncMenuBtn')return false;
  if(el.id==='wywViewerUpdateNow'||el.id==='wywViewerUpdateLater')return false;
@@ -4084,6 +4107,15 @@ function scan(root){
     return;
    }
    if(!allowedInput(el)){el.disabled=true;el.readOnly=true;}
+   return;
+  }
+  if(isRelFsKeep(el)){
+   // 關閉 X 與縮放永遠顯示：解除先前掃描可能加上的隱藏
+   el.disabled=false;
+   if(el.classList.contains('wyw-readonly-hidden')){
+    el.classList.remove('wyw-readonly-hidden');
+    if(el.style)el.style.removeProperty('display');
+   }
    return;
   }
   if(isEditControl(el))hideEditControl(el);
@@ -4159,6 +4191,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+<style id="wyw-common-style">
+/* A、B 關閉按鈕只要叉叉：透明底、無邊框圓圈、無陰影
+   （造物主 2026-12-28 指定，A、B 都改）。只改外觀不強制顯示，
+   原本隱藏的關閉按鈕維持隱藏；關係全屏 X 的顯示由 B 唯讀層另外保證。 */
+html body .rel-fs-close,html body .inspiration-modal-close,
+html body .quickbar-close-x,html body .quickbar-top-close,
+html body #closeWorldDetails,html body #closeOrganizationDetails,
+html body #closeRoleDetails,html body [data-close-preview]{
+ background:transparent!important;border:none!important;
+ border-radius:0!important;box-shadow:none!important}
+</style>
 <script id="wyw-restore-route-on-refresh">
 (function(){
 'use strict';
@@ -4261,7 +4304,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='1d1aae02bf4b';
+var BUILD_STAMP='fd08ee598e54';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
