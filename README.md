@@ -1,7 +1,7 @@
 # WEAVE WORLD 公開瀏覽網站（B）
 
 這是 WEAVE WORLD 的公開瀏覽網站，只能瀏覽，不能編輯。
-網址：https://yukineko10522-hash.github.io/weave-world/
+網址：https://hanamochi1005.github.io/weave-world/
 
 - 本倉庫只有瀏覽程式 `index.html` 與公開資料 `public-data.json`。
 - `public-data.json` 包含全部同步的七個分類：藏書篇章、命運交織、角色織譜、

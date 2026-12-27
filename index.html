@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="16aaa3deaabd">
+<meta name="wyw-build" content="f0c6ddbb1180">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3833,7 +3833,7 @@ function applyUpdate(){
 window.__wywViewerSync={checkForUpdate:checkForUpdate,applyUpdate:applyUpdate,
  state:currentSyncState,hashDb:hashDb,
  getLoadedHash:function(){return loadedHash;}};
-// 只讀同倉庫 public-data.json，載入後才讓 App 初始化
+// 只讀同倉庫 public-data.json（相對路徑，不寫死 owner，改 GitHub 名稱也不受影響），載入後才讓 App 初始化
 try{
  var xhr=new XMLHttpRequest();
  xhr.open('GET','public-data.json?t='+Date.now(),false);xhr.send();
@@ -3937,7 +3937,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='16aaa3deaabd';
+var BUILD_STAMP='f0c6ddbb1180';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
