@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="744ce9ac1639">
+<meta name="wyw-build" content="e6f8086183cc">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3703,7 +3703,22 @@ html.welcome-mode .content {
 [data-page="gallery"],[data-page="palette"]{display:none!important}
 [data-settings-target="profile"],[data-settings-target="quotes"],[data-settings-target="data"]{display:none!important}
 #settings-profile,#settings-quotes,#settings-data{display:none!important}
-.wyw-readonly-hidden{display:none!important}
+/* 唯讀隱藏必須壓過原程式按鈕的強制顯示：文章卡片操作列
+   .article-row>.actions>button 與文章頁 .article-navigation-row #enterEdit
+   都有 display:inline-flex!important 且選擇器權重高於單一 class，
+   只加 class 藏不住（造物主 2026-12-28 截圖：刪除/移動/進入編輯還在）。
+   這裡提高權重，scan() 另外再寫 inline display:none!important 雙保險。 */
+html body .wyw-readonly-hidden.wyw-readonly-hidden{display:none!important}
+html body #view .wyw-readonly-hidden{display:none!important}
+html body #view #enterEdit{display:none!important}
+html body .article-row>.actions>button[data-ency-article-delete],
+html body .article-row>.actions>button[data-ency-article-move],
+html body .article-row>.actions>button[data-delete-managed-article],
+html body .article-row>.actions>button[data-move],
+html body .article-row>.actions>button[data-role-article-delete],
+html body .article-row>.actions>button[data-role-move],
+html body .article-row>.actions>button[data-world-article-delete],
+html body .article-row>.actions>button[data-world-move]{display:none!important}
 /* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
 .drag-handle,.quickbar-drag-handle{display:none!important}
 .drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
@@ -3927,11 +3942,15 @@ Storage.prototype.setItem=function(k,v){
  return origSet.call(this,k,v);
 };
 Storage.prototype.removeItem=function(k){if(this===localStorage&&k===APP_KEY)return;return origRemove.call(this,k);};
-var EDIT_RE=/新增|編輯|刪除|移動|匯出|保存|匯入|清空|移除|登記|串聯|永久刪除|上傳|建立|恢復預設|進入回收|確定清理|插入|複製色|調整順序|管理分類|新增文案|新增欄位|新增項目|新增關係|新增世界|新增百業|新增角色|新增書籍/;
+var EDIT_RE=/新增|添加|編輯|刪除|移動|匯出|保存|匯入|清空|移除|登記|串聯|永久刪除|上傳|建立|恢復|進入回收|確定清理|插入|複製色|調整順序|管理分類|綁定|重設位置|自訂文章/;
 var ALLOW_RE=/搜尋|篩選|主題|返回|閱讀|目錄|複製指令|上一頁|下一頁|關閉|取消|展開|收合/;
-var EDIT_ID_RE=/^(add|edit|delete|save|clear|backup|restore|openTrash|emptyTrash|create|remove|insert|upload|export|move|rename|order|enterEdit)/i;
+var EDIT_ID_RE=/^(add|edit|delete|save|clear|backup|restore|openTrash|emptyTrash|create|remove|insert|upload|export|move|rename|order|enterEdit|bind)/i;
 var EDIT_ID_CAMEL_RE=/(Delete|Export|Move|Edit)([A-Z]|$)/;
-var EDIT_DATA_RE=/^data-(.*-)?(edit|delete|move|export|up|down)(-|$)/;
+// data 屬性分段比對：data-ency-article-delete、data-delete-folder、
+// data-pal-del、data-ency-insert、data-save-archive-category、
+// data-remove-archive-category、data-unlink、data-restore-trash 等都涵蓋；
+// data-no-unsaved-guard 的 unsaved 不是 save 分段，不會誤傷下拉選單
+var EDIT_DATA_RE=/^data-(.*-)?(edit|delete|del|move|export|up|down|insert|save|remove|add|create|rename|upload|import|clear|unlink|restore|permanent)(-|$)/;
 function isEditControl(el){
  if(!el||el.nodeType!==1)return false;
  if(el.id==='openProfileSettings'||el.id==='profileAvatarButton')return false;
@@ -3948,7 +3967,8 @@ function isEditControl(el){
  var label=(el.getAttribute&&((el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')))||'';
  if(ALLOW_RE.test(text)&&!EDIT_RE.test(text))return false;
  if(EDIT_RE.test(text)||EDIT_RE.test(label))return true;
- if(/^[＋+↑↓✕×]$/.test(text))return true;
+ if(/^[＋+↑↓✕×刪]$/.test(text))return true;
+ if(/^＋/.test(text))return true;
  return false;
 }
 function allowedInput(el){
@@ -3965,6 +3985,14 @@ function allowedInput(el){
 function inAllowedSettings(el){
  return !!(el&&el.closest&&el.closest('#settings-appearance,#settings-reading,#settings-fonts,.profile-quick-controls'));
 }
+// 隱藏編輯類按鈕：class 之外再寫 inline display:none!important。
+// 原程式多處按鈕有 display:inline-flex!important 且選擇器權重高於
+// .wyw-readonly-hidden，只加 class 藏不住（文章卡片刪除/移動、
+// 文章頁進入編輯即如此）；inline !important 權重最高，一定藏得住。
+function hideEditControl(el){
+ el.classList.add('wyw-readonly-hidden');
+ if(el.style)el.style.setProperty('display','none','important');
+}
 function scan(root){
  var nameEl=document.getElementById('menuProfileName');
  // B 的「手動排序」更名為「默認排序」（只改顯示文字，排序值不變）
@@ -3979,19 +4007,22 @@ function scan(root){
  (root||document).querySelectorAll('button,a,label,input,textarea,select').forEach(function(el){
   if(el.closest('#wywSyncPanel'))return;
   if(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'){
-   if(el.type==='file'&&el.id!=='userFontFiles'){el.classList.add('wyw-readonly-hidden');return;}
+   if(el.type==='file'&&el.id!=='userFontFiles'){hideEditControl(el);return;}
    if(el.tagName==='SELECT'){
     // 下拉選單一律開放：解除先前唯讀掃描加上的 disabled（動態新增的也一樣）
     el.disabled=false;el.removeAttribute('disabled');
-    el.classList.remove('wyw-readonly-hidden');
+    if(el.classList.contains('wyw-readonly-hidden')){
+     el.classList.remove('wyw-readonly-hidden');
+     if(el.style)el.style.removeProperty('display');
+    }
     return;
    }
    if(!allowedInput(el)){el.disabled=true;el.readOnly=true;}
    return;
   }
-  if(isEditControl(el))el.classList.add('wyw-readonly-hidden');
+  if(isEditControl(el))hideEditControl(el);
  });
- document.querySelectorAll('[data-page="gallery"],[data-page="palette"]').forEach(function(el){el.classList.add('wyw-readonly-hidden');});
+ document.querySelectorAll('[data-page="gallery"],[data-page="palette"]').forEach(function(el){hideEditControl(el);});
 }
 document.addEventListener('click',function(e){
  // 下拉選單點擊照常（即使外層 label 文字含編輯字樣也不攔）
@@ -4067,7 +4098,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='744ce9ac1639';
+var BUILD_STAMP='e6f8086183cc';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
