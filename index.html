@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b9ee9d62fde1">
+<meta name="wyw-build" content="9bf0a9ab4520">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3704,9 +3704,10 @@ html.welcome-mode .content {
 [data-settings-target="profile"],[data-settings-target="quotes"],[data-settings-target="data"]{display:none!important}
 #settings-profile,#settings-quotes,#settings-data{display:none!important}
 .wyw-readonly-hidden{display:none!important}
-/* B 不能拖移排序：拖曳把手不顯示，拖曳列不顯示抓取游標 */
-.drag-handle{display:none!important}
-.drag-sort-row,.order-editor-draggable{cursor:default!important}
+/* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
+.drag-handle,.quickbar-drag-handle{display:none!important}
+.drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
+.wrel-char-card img,.wrel-org-card img,.encyclopedia-card img,.item-card img{-webkit-user-drag:none}
 /* B 版右上角頭像：迎賓進入畫面不顯示（維持原 App 行為），進入主畫面後手機與電腦都顯示 */
 .profile-wrap{display:flex!important;align-items:center;justify-content:center}
 .welcome-mode .profile-wrap{display:none!important}
@@ -3903,8 +3904,8 @@ function scan(root){
  document.querySelectorAll('option').forEach(function(opt){
   if((opt.textContent||'').trim()==='手動排序')opt.textContent='默認排序';
  });
- // B 不能拖移排序：內容區元素一律不可拖曳（外觀/字體等本機設定區除外）
- document.querySelectorAll('[draggable="true"]').forEach(function(el){
+ // B 不能拖移排序：內容區元素與圖片一律不可拖曳（外觀/字體等本機設定區除外）
+ document.querySelectorAll('[draggable="true"],img').forEach(function(el){
   if(!inAllowedSettings(el))el.draggable=false;
  });
  if(nameEl&&nameEl.textContent!=='訪客')nameEl.textContent='訪客';
@@ -3924,19 +3925,36 @@ document.addEventListener('click',function(e){
  if(el&&isEditControl(el)){e.preventDefault();e.stopPropagation();}
 },true);
 // B 不能拖移排序（不給瀏覽者移動內容位置）：
-// - 拖曳把手：pointerdown/mousedown 直接攔下，拖曳排序不會啟動
-// - 長按卡片拖移：攔下卡片 pointerdown 傳播，原程式長按計時不會啟動；
-//   不 preventDefault，點按開啟閱讀與捲動照常
-// - HTML5 拖曳：dragstart/dragover/drop 一律擋下（本機外觀/字體設定區除外）
-['pointerdown','mousedown'].forEach(function(type){
+// - 拖曳把手：pointerdown/mousedown/touchstart 直接攔下，拖曳排序不會啟動
+// - 長按卡片拖移：攔下卡片 pointerdown/mousedown/touchstart 傳播，
+//   原程式長按計時不會啟動；不 preventDefault，點按開啟閱讀與捲動照常。
+//   名片排序有三套邏輯：一般名片 attachLongPressCardDrag
+//   （data-open/data-encyclopedia-open）、核心成員/相關角色
+//   bindWrelCharCardDrag（.wrel-char-card）、相關百業
+//   bindWrelOrgCardDrag（.wrel-org-card），必須全部涵蓋；
+//   關係圖節點 [data-rel-node] 拖動會改版面位置，也一併擋下
+//   （關係圖空白處平移、縮放不在此列，照常可用）
+// - HTML5 拖曳：dragstart/drag/dragenter/dragover/dragleave/drop/dragend
+//   一律擋下（本機外觀/字體設定區除外）
+var DRAG_HANDLE_SELECTOR='.drag-handle,.quickbar-drag-handle';
+var DRAG_CARD_SELECTOR='[data-open],[data-encyclopedia-open],[data-encyclopedia-card],'+
+ '.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card,'+
+ '.book-list-card,.world-list-card,.role-list-card,'+
+ '.drag-sort-row,.order-editor-draggable,.order-editor-row,[data-order-row],'+
+ '[data-wrel-reg],[data-wrel-org-reg],[data-rel-node]';
+['pointerdown','mousedown','touchstart'].forEach(function(type){
  document.addEventListener(type,function(e){
   var t=e.target;if(!t||!t.closest||inAllowedSettings(t))return;
-  if(t.closest('.drag-handle')){e.preventDefault();e.stopPropagation();return;}
-  if(type==='pointerdown'&&t.closest('[data-open],[data-encyclopedia-open]')&&
+  if(t.closest(DRAG_HANDLE_SELECTOR)){e.preventDefault();e.stopPropagation();return;}
+  if(t.closest(DRAG_CARD_SELECTOR)&&
      !t.closest('button,a,input,textarea,select,label'))e.stopPropagation();
- },true);
+ },{capture:true,passive:type==='touchstart'});
 });
-['dragstart','dragover','drop'].forEach(function(type){
+document.addEventListener('contextmenu',function(e){
+ var t=e.target;if(!t||!t.closest||inAllowedSettings(t))return;
+ if(t.closest(DRAG_CARD_SELECTOR))e.preventDefault();
+},true);
+['dragstart','drag','dragenter','dragover','dragleave','drop','dragend'].forEach(function(type){
  document.addEventListener(type,function(e){
   var t=e.target;if(t&&t.closest&&inAllowedSettings(t))return;
   e.preventDefault();e.stopPropagation();
@@ -3974,7 +3992,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='b9ee9d62fde1';
+var BUILD_STAMP='9bf0a9ab4520';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
