@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="e362e8de62af">
+<meta name="wyw-build" content="3472a08b9de8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3735,7 +3735,34 @@ html.welcome-mode .content {
 var APP_KEY='wyw_reimagined_v1',KEY='wyw_viewer_v1',LOCAL_KEY='wyw_viewer_local_settings_v1';
 var origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRemove=Storage.prototype.removeItem;
 // B 本機外觀/字體設定（只存這台裝置，不寫回 public-data.json）
-var LOCAL_SETTING_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','activeFontId','customFonts','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter','mobileToc','quickbarItems'];
+var LOCAL_SETTING_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','readingByDevice','activeFontId','customFonts','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter','mobileToc','quickbarItems'];
+// 文章閱讀（介面文字大小/文章文字大小/文章行距）依裝置寬度自動分手機版/電腦版兩組，
+// 各自記住、互不覆蓋（造物主 2026-12-28 選定，B 同 A）。分界比照同步膠囊 820px，
+// 開啟頁面時判定一次。兩組存 B 本機設定；公開資料帶來的兩組是預設，瀏覽者調整只存本機。
+var READING_KEYS=['interfaceFontSize','fontSize','lineHeight'];
+var READING_DEVICE=((typeof innerWidth==='number'?innerWidth:1024)<=820?'mobile':'desktop');
+var READING_OTHER=(READING_DEVICE==='mobile'?'desktop':'mobile');
+function readingNum(v,fallback){var n=Number(v);return isFinite(n)&&n>0?n:fallback;}
+function readingGroup(src,top){
+ src=src||{};top=top||{};
+ return {interfaceFontSize:readingNum(src.interfaceFontSize,readingNum(top.interfaceFontSize,16)),
+  fontSize:readingNum(src.fontSize,readingNum(top.fontSize,16)),
+  lineHeight:readingNum(src.lineHeight,readingNum(top.lineHeight,1.5))};
+}
+function normalizedReadingGroups(settings){
+ settings=settings||{};
+ var top={interfaceFontSize:settings.interfaceFontSize,fontSize:settings.fontSize,lineHeight:settings.lineHeight};
+ var by=settings.readingByDevice||{};
+ return {mobile:readingGroup(by.mobile,top),desktop:readingGroup(by.desktop,top)};
+}
+function applyReadingForDevice(db){
+ if(!db||typeof db!=='object')return db;
+ db.settings=db.settings||{};
+ var groups=normalizedReadingGroups(db.settings);
+ db.settings.readingByDevice=groups;
+ READING_KEYS.forEach(function(k){db.settings[k]=groups[READING_DEVICE][k];});
+ return db;
+}
 function readLocalSettings(){try{return JSON.parse(origGet.call(localStorage,LOCAL_KEY)||'{}')}catch(e){return{}}}
 // ---- B 同步狀態：讓瀏覽者知道看的是不是最新公開資料（不需權杖） ----
 // 已是最新(綠,不可按)／有新資料，點擊更新(紅,可按)／更新中(紅閃,不可按)／無網路(灰,不可按)
@@ -3756,6 +3783,8 @@ function applyPublicDb(pubDb){
  // 本機外觀/字型設定保留，更新資料不清除；名稱維持「訪客」
  pubDb.settings=Object.assign({},pubDb.settings||{},readLocalSettings(),
   {displayName:'訪客',profileImageUrl:''});
+ // 套用目前裝置（手機/電腦）的文章閱讀組；設定頁與頭像菜單都讀這組
+ applyReadingForDevice(pubDb);
  origSet.call(localStorage,KEY,JSON.stringify(pubDb));
 }
 var SYNC_LABELS={latest:'已是最新',update:'有新資料，點擊更新',updating:'更新中',offline:'無網路'};
@@ -3836,6 +3865,8 @@ function applyUpdate(){
 }
 window.__wywViewerSync={checkForUpdate:checkForUpdate,applyUpdate:applyUpdate,
  state:currentSyncState,hashDb:hashDb,
+ readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,
+ normalizedReadingGroups:normalizedReadingGroups,
  getLoadedHash:function(){return loadedHash;}};
 // 只讀同倉庫 public-data.json（相對路徑，不寫死 owner，改 GitHub 名稱也不受影響），載入後才讓 App 初始化
 try{
@@ -3847,8 +3878,17 @@ try{
   applyPublicDb(pubDb);
  }else fetchFailed=true;
 }catch(e){fetchFailed=true;/* 讀不到公開資料時保留本機既有畫面，不報錯 */}
+var readingGetCacheText=null,readingGetCacheVal=null;
 Storage.prototype.getItem=function(k){
- if(this===localStorage&&k===APP_KEY)return origGet.call(this,KEY);
+ if(this===localStorage&&k===APP_KEY){
+  var raw=origGet.call(this,KEY);
+  if(raw===readingGetCacheText)return readingGetCacheVal;
+  var db=null;try{db=JSON.parse(raw||'null')}catch(e){}
+  // 載入時套用目前裝置的文章閱讀組（公開資料讀不到、用本機舊資料時也套對組）
+  var out=db?JSON.stringify(applyReadingForDevice(db)):raw;
+  readingGetCacheText=raw;readingGetCacheVal=out;
+  return out;
+ }
  return origGet.call(this,k);
 };
 Storage.prototype.setItem=function(k,v){
@@ -3856,6 +3896,17 @@ Storage.prototype.setItem=function(k,v){
   // 內容唯讀：只把外觀/字體類本機設定留下來，內容改動不保存
   try{var db=JSON.parse(v),src=db.settings||{},local={};
    LOCAL_SETTING_KEYS.forEach(function(key){if(src[key]!==undefined)local[key]=src[key]});
+   // 文章閱讀：單值收進目前裝置組，另一組保留本機既有值，手機/電腦不互蓋
+   var prevLocal=readLocalSettings();
+   var groups=normalizedReadingGroups(src);
+   if(prevLocal.readingByDevice&&prevLocal.readingByDevice[READING_OTHER]){
+    groups[READING_OTHER]=readingGroup(prevLocal.readingByDevice[READING_OTHER],groups[READING_OTHER]);
+   }
+   groups[READING_DEVICE]=readingGroup(
+    {interfaceFontSize:src.interfaceFontSize,fontSize:src.fontSize,lineHeight:src.lineHeight},
+    groups[READING_DEVICE]);
+   local.readingByDevice=groups;
+   READING_KEYS.forEach(function(key){local[key]=groups[READING_DEVICE][key];});
    origSet.call(localStorage,LOCAL_KEY,JSON.stringify(local));
   }catch(e){}
   return;
@@ -4003,7 +4054,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='e362e8de62af';
+var BUILD_STAMP='3472a08b9de8';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
