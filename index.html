@@ -3704,7 +3704,9 @@ html.welcome-mode .content {
 <script id="wyw-viewer-readonly">
 (function(){
 'use strict';
-var KEY='wyw_reimagined_v1',LOCAL_KEY='wyw_viewer_local_settings_v1';
+// A、B 同網域共用 localStorage：B 用自己的鑰匙，絕不能寫原程式共用鑰匙，
+// 否則會把 A 本機完整資料蓋成公開版（名稱「訪客」、頭像清空、圖庫等私人內容消失）
+var APP_KEY='wyw_reimagined_v1',KEY='wyw_viewer_v1',LOCAL_KEY='wyw_viewer_local_settings_v1';
 var origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRemove=Storage.prototype.removeItem;
 // B 本機外觀/字體設定（只存這台裝置，不寫回 public-data.json）
 var LOCAL_SETTING_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','activeFontId','customFonts','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter','mobileToc','quickbarItems'];
@@ -3720,8 +3722,12 @@ try{
   origSet.call(localStorage,KEY,JSON.stringify(pubDb));
  }
 }catch(e){/* 讀不到公開資料時保留本機既有畫面，不報錯 */}
+Storage.prototype.getItem=function(k){
+ if(this===localStorage&&k===APP_KEY)return origGet.call(this,KEY);
+ return origGet.call(this,k);
+};
 Storage.prototype.setItem=function(k,v){
- if(this===localStorage&&k===KEY){
+ if(this===localStorage&&k===APP_KEY){
   // 內容唯讀：只把外觀/字體類本機設定留下來，內容改動不保存
   try{var db=JSON.parse(v),src=db.settings||{},local={};
    LOCAL_SETTING_KEYS.forEach(function(key){if(src[key]!==undefined)local[key]=src[key]});
@@ -3731,7 +3737,7 @@ Storage.prototype.setItem=function(k,v){
  }
  return origSet.call(this,k,v);
 };
-Storage.prototype.removeItem=function(k){if(this===localStorage&&k===KEY)return;return origRemove.call(this,k);};
+Storage.prototype.removeItem=function(k){if(this===localStorage&&k===APP_KEY)return;return origRemove.call(this,k);};
 var EDIT_RE=/新增|編輯|刪除|保存|匯入|清空|移除|登記|串聯|永久刪除|上傳|建立|恢復預設|進入回收|確定清理|插入|複製色|調整順序|管理分類|新增文案|新增欄位|新增項目|新增關係|新增世界|新增百業|新增角色|新增書籍/;
 var ALLOW_RE=/搜尋|篩選|主題|返回|閱讀|目錄|複製指令|上一頁|下一頁|關閉|取消|展開|收合/;
 var EDIT_ID_RE=/^(add|edit|delete|save|clear|backup|restore|openTrash|emptyTrash|create|remove|insert|upload)/i;
