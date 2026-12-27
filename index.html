@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="0fa0fbdf036c">
+<meta name="wyw-build" content="d213ec643c5b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3751,6 +3751,14 @@ html body .ency-management-section,
 html body .related-articles-section,
 html body #encyAdminSection,
 html body #worldAdminSection{width:100%!important;max-width:1120px!important;box-sizing:border-box!important;margin-left:auto!important;margin-right:auto!important;align-self:stretch!important;justify-self:stretch!important}
+/* B 編輯入口卡片只供閱讀：CP 配對卡與書籍／世界／組織／角色詳細資料卡
+   本身是整張可點的編輯入口（role=button、aria-label 含「編輯」），
+   不是 button，舊唯讀層只攔 button/a/label，點下去就跳編輯彈窗／編輯頁
+   （造物主 2026-12-28 截圖：B 點 CP 卡跳「編輯CP資料」）。
+   B 內容照常顯示供閱讀，但不顯示可點游標；點按攔截見唯讀層 JS。 */
+html body #editPairing,html body .cp-pairing-clickable,
+html body #openBookDetails,html body #openWorldDetails,
+html body #openOrganizationDetails,html body #openRoleDetails{cursor:default!important}
 /* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
 .drag-handle,.quickbar-drag-handle{display:none!important}
 .drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
@@ -3989,6 +3997,7 @@ window.__wywViewerSync={checkForUpdate:checkForUpdate,applyUpdate:applyUpdate,
  getPromptedHash:function(){return promptedHash;},
  readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,
  normalizedReadingGroups:normalizedReadingGroups,normalizeRelLayoutFlag:normalizeRelLayoutFlag,
+ editOpenTarget:editOpenTarget,blockEditModal:blockEditModal,blockEditOpenFns:blockEditOpenFns,
  getLoadedHash:function(){return loadedHash;}};
 // 只讀同倉庫 public-data.json（相對路徑，不寫死 owner，改 GitHub 名稱也不受影響），載入後才讓 App 初始化
 try{
@@ -4085,6 +4094,48 @@ function isEditControl(el){
  if(/^＋/.test(text))return true;
  return false;
 }
+// B 編輯彈窗／編輯頁入口封鎖：CP 配對卡（#editPairing，section role=button、
+// aria-label「編輯CP資料」）、書籍／世界／組織／角色詳細資料卡
+// （#openBookDetails 等 div/section role=button、aria-label 含「編輯」）
+// 整張卡可點開編輯，不是 button/a/label，舊 click 攔截抓不到，
+// B 點下去就跳「編輯CP資料」等編輯彈窗（造物主 2026-12-28 截圖）。
+// 這幾張卡在 B 只供閱讀顯示：點按／鍵盤 Enter・Space 一律攔下無動作
+// （卡內真正的連結，如組織官方網站，照常可點）；另外把開啟編輯的
+// 全域函式換成無動作、編輯類彈窗一出現就關閉，三層一起擋，
+// 長按、鍵盤、程式內部呼叫都開不了編輯頁。
+var EDIT_OPEN_SELECTOR='#editPairing,.cp-pairing-clickable,#openBookDetails,'+
+ '#openWorldDetails,#openOrganizationDetails,#openRoleDetails,'+
+ '[data-wyw-edit-open],[role="button"][aria-label*="編輯"]';
+function editOpenTarget(el){
+ if(!el||!el.closest)return null;
+ // 卡片內真正的連結（官方網站等）是閱讀操作，不攔
+ if(el.closest('a[href]'))return null;
+ return el.closest(EDIT_OPEN_SELECTOR);
+}
+var EDIT_MODAL_RE=/編輯|新增|添加|建立|移動|刪除|管理|綁定|順序|重新命名|確認|尚有內容未保存|選擇文字顏色|複製圖片網址/;
+function blockEditModal(){
+ var back=document.getElementById('modalBack');
+ if(!back||back.style.display!=='flex')return false;
+ var titleEl=document.getElementById('modalTitle');
+ var title=titleEl?(titleEl.textContent||'').trim():'';
+ if(!EDIT_MODAL_RE.test(title))return false;
+ back.style.display='none';
+ back.classList.remove('order-editor-back');
+ return true;
+}
+var EDIT_OPEN_FNS=['showModal','showConfirmDialog','editPairingInfo',
+ 'renderBookDetailsEditor','renderWorldDetailsEditor',
+ 'renderOrganizationDetailsEditor','renderRoleDetailsEditor',
+ 'openOrderEditor','createItem','createEncyclopediaEntry'];
+function blockEditOpenFns(){
+ EDIT_OPEN_FNS.forEach(function(name){
+  if(typeof window[name]==='function'&&!window[name].__wywViewerBlocked){
+   var blocked=function(){return undefined;};
+   blocked.__wywViewerBlocked=true;
+   try{window[name]=blocked;}catch(e){}
+  }
+ });
+}
 function allowedInput(el){
  // B 下拉式選單開放使用（排序/篩選等瀏覽用）：選擇只影響本機顯示，
  // 內容保存仍被上方 Storage 攔截擋下，不寫回公開資料
@@ -4147,12 +4198,34 @@ function scan(root){
   if(isEditControl(el))hideEditControl(el);
  });
  document.querySelectorAll('[data-page="gallery"],[data-page="palette"]').forEach(function(el){hideEditControl(el);});
+ // 編輯入口卡片（CP 配對、詳細資料）：內容保留供閱讀，
+ // 拿掉鍵盤焦點與編輯 aria-label，不再像可點的編輯按鈕
+ document.querySelectorAll(EDIT_OPEN_SELECTOR).forEach(function(el){
+  if(el.tagName==='BUTTON')return; // 「請新增詳細資料」按鈕已由上方隱藏
+  // 先標記再拿掉 role/aria-label，之後點按攔截仍認得出這是編輯入口
+  el.setAttribute('data-wyw-edit-open','1');
+  el.removeAttribute('tabindex');
+  el.removeAttribute('role');
+  var aria=el.getAttribute('aria-label')||'';
+  if(aria.indexOf('編輯')>=0)el.removeAttribute('aria-label');
+ });
+ // 編輯類彈窗若已被開啟（標題含編輯/新增/刪除等），立刻關閉；
+ // 一般通知（showNotice，標題「通知」）不在此列，照常顯示
+ blockEditModal();
 }
 document.addEventListener('click',function(e){
  // 下拉選單點擊照常（即使外層 label 文字含編輯字樣也不攔）
  if(e.target.closest&&e.target.closest('select,option'))return;
+ // 編輯入口卡片（CP 配對、詳細資料）整張可點開編輯：B 攔下無動作，
+ // 內容停留在閱讀詳情；卡內連結已在 editOpenTarget 放行
+ if(editOpenTarget(e.target)){e.preventDefault();e.stopPropagation();return;}
  var el=e.target.closest('button,a,label');
  if(el&&isEditControl(el)){e.preventDefault();e.stopPropagation();}
+},true);
+// 鍵盤 Enter/Space 在編輯入口卡片上同樣不開編輯（原程式 onkeydown 會開）
+document.addEventListener('keydown',function(e){
+ if(e.key!=='Enter'&&e.key!==' ')return;
+ if(editOpenTarget(e.target)){e.preventDefault();e.stopPropagation();}
 },true);
 // B 不能拖移排序（不給瀏覽者移動內容位置）：
 // - 拖曳把手：pointerdown/mousedown/touchstart 直接攔下，拖曳排序不會啟動
@@ -4191,6 +4264,9 @@ document.addEventListener('contextmenu',function(e){
  },true);
 });
 function start(){
+ // 主程式已載入：把開啟編輯彈窗／編輯頁的全域函式換成無動作，
+ // 程式內部呼叫（點按、長按、鍵盤）都開不了編輯頁
+ blockEditOpenFns();
  ensureSyncButtons();
  scan(document);
  new MutationObserver(function(){ensureSyncButtons();scan(document);}).observe(document.body,{childList:true,subtree:true});
@@ -4330,7 +4406,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='0fa0fbdf036c';
+var BUILD_STAMP='d213ec643c5b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
