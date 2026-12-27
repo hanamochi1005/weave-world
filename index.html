@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="d72c404748c4">
+<meta name="wyw-build" content="0fa0fbdf036c">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3741,6 +3741,16 @@ html body #worldAdminSection .section-head{margin-bottom:8px!important}
 html body #encyAdminSection .ency-entry-footer,
 html body #worldAdminSection .ency-entry-footer{padding-top:0!important;margin-top:0!important}
 html body .management-actions-card{display:none!important}
+/* B 相關文章／管理操作卡片寬度：原程式 .ency-management-section 只給
+   max-width:1120px＋margin:auto，沒給 width。A 版靠編輯按鈕列
+   （.admin-actions width:100%、相關文章刪除按鈕）把卡片撐滿；B 隱藏
+   按鈕後內容變短，卡片就縮成內容寬、置中變窄，與上方卡片寬度不一致
+   （造物主 2026-12-28 截圖）。B 明確給 width:100%（border-box），
+   相關文章、管理操作與其他管理區卡片同寬全寬，max-width 與置中維持。 */
+html body .ency-management-section,
+html body .related-articles-section,
+html body #encyAdminSection,
+html body #worldAdminSection{width:100%!important;max-width:1120px!important;box-sizing:border-box!important;margin-left:auto!important;margin-right:auto!important;align-self:stretch!important;justify-self:stretch!important}
 /* B 不能拖移排序：拖曳把手不顯示，卡片與拖曳列不顯示抓取游標 */
 .drag-handle,.quickbar-drag-handle{display:none!important}
 .drag-sort-row,.order-editor-draggable,.wrel-char-card,.wrel-org-card,.encyclopedia-card,.item-card{cursor:default!important}
@@ -4320,7 +4330,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='d72c404748c4';
+var BUILD_STAMP='0fa0fbdf036c';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
