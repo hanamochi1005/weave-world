@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="85489c1c2b5a">
+<meta name="wyw-build" content="7522ac694a68">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3890,6 +3890,10 @@ function applyPublicDb(pubDb){
   {displayName:'訪客',profileImageUrl:''});
  // 主題只看本機：本機沒選過就淺色，不用公開資料（舊版殘留）的主題
  pubDb.settings.theme=validTheme(localSettings.theme||'light');
+ // 字體只看本機：公開資料（舊版殘留）帶來的字體清單/選用不套用，
+ // 本機沒選過就系統預設，兩台裝置字體不一樣不互相影響
+ pubDb.settings.activeFontId=String(localSettings.activeFontId||'');
+ pubDb.settings.customFonts=Array.isArray(localSettings.customFonts)?localSettings.customFonts:[];
  // 套用目前裝置（手機/電腦）的文章閱讀組；設定頁與頭像菜單都讀這組
  applyReadingForDevice(pubDb);
  origSet.call(localStorage,KEY,JSON.stringify(pubDb));
@@ -4165,12 +4169,15 @@ var readingGetCacheText=null,readingGetCacheVal=null;
 Storage.prototype.getItem=function(k){
  if(this===localStorage&&k===APP_KEY){
   var raw=origGet.call(this,KEY);
-  var cacheKey=raw+'|theme:'+validTheme(readLocalSettings().theme||'light');
+  var cacheKey=raw+'|theme:'+validTheme(readLocalSettings().theme||'light')+'|font:'+JSON.stringify([readLocalSettings().activeFontId||'',readLocalSettings().customFonts||[]]);
   if(cacheKey===readingGetCacheText)return readingGetCacheVal;
   var db=null;try{db=JSON.parse(raw||'null')}catch(e){}
   // 載入時套用目前裝置的文章閱讀組（公開資料讀不到、用本機舊資料時也套對組）；
   // 本機舊資料若是漏旗標的舊公開檔，同樣補關係圖座標版本旗標，節點不跑出框外
-  if(db){db.settings=db.settings||{};db.settings.theme=validTheme(readLocalSettings().theme||'light');}
+  if(db){db.settings=db.settings||{};var ls=readLocalSettings();
+   db.settings.theme=validTheme(ls.theme||'light');
+   db.settings.activeFontId=String(ls.activeFontId||'');
+   db.settings.customFonts=Array.isArray(ls.customFonts)?ls.customFonts:[];}
   var out=db?JSON.stringify(applyReadingForDevice(normalizeRelLayoutFlag(db))):raw;
   readingGetCacheText=cacheKey;readingGetCacheVal=out;
   return out;
@@ -4182,6 +4189,10 @@ Storage.prototype.setItem=function(k,v){
   // 內容唯讀：只把外觀/字體類本機設定留下來，內容改動不保存
   try{var db=JSON.parse(v),src=db.settings||{},local={};
    LOCAL_SETTING_KEYS.forEach(function(key){if(src[key]!==undefined)local[key]=src[key]});
+   // 字體只存本機：這次寫入沒帶字體欄位時保留本機既有字體，不被清掉
+   var prevFont=readLocalSettings();
+   if(local.activeFontId===undefined)local.activeFontId=String(prevFont.activeFontId||'');
+   if(local.customFonts===undefined)local.customFonts=Array.isArray(prevFont.customFonts)?prevFont.customFonts:[];
    if(local.theme!==undefined)local.theme=validTheme(local.theme);
    // 文章閱讀：單值收進目前裝置組，另一組保留本機既有值，手機/電腦不互蓋
    var prevLocal=readLocalSettings();
@@ -4794,7 +4805,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='85489c1c2b5a';
+var BUILD_STAMP='7522ac694a68';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
