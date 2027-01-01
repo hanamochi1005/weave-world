@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b36936ac8f58">
+<meta name="wyw-build" content="101c433ecfad">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5630,7 +5630,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='b36936ac8f58';
+var BUILD_STAMP='101c433ecfad';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -5898,6 +5898,24 @@ function start(){
  if(title)new MutationObserver(check).observe(title,{childList:true,characterData:true,subtree:true});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+
+<script>
+(function(){
+function apply(){
+ var list=[];try{list=(db.settings&&db.settings.hiddenMenuPages)||[]}catch(e){}
+ list.forEach(function(pg){
+  document.querySelectorAll('[data-page="'+pg+'"]').forEach(function(el){el.style.display='none'});
+ });
+}
+new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('click',function(e){
+ var el=e.target.closest('[data-page]');if(!el)return;
+ var list=[];try{list=(db.settings&&db.settings.hiddenMenuPages)||[]}catch(err){}
+ if(list.indexOf(el.getAttribute('data-page'))>=0){e.preventDefault();e.stopPropagation();}
+},true);
+apply();
 })();
 </script>
 
