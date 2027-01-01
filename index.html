@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="251fc2f3f779">
+<meta name="wyw-build" content="790194d6490e">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5630,7 +5630,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='251fc2f3f779';
+var BUILD_STAMP='790194d6490e';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6084,7 +6084,7 @@ const USER_FONT_DB='wyw_user_fonts_v1';
 const userFontFaces=new Map(),userFontUrls=new Map();
 function userFontStore(mode,fontId,blob){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('此瀏覽器不支援字體檔案保存。'));return}const open=indexedDB.open(USER_FONT_DB,1);open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('fonts'))open.result.createObjectStore('fonts')};open.onerror=()=>reject(open.error||new Error('無法開啟字體保存區'));open.onsuccess=()=>{const dbx=open.result,tx=dbx.transaction('fonts',mode==='get'?'readonly':'readwrite'),store=tx.objectStore('fonts');let req;if(mode==='put')req=store.put(blob,fontId);else if(mode==='delete')req=store.delete(fontId);else req=store.get(fontId);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('字體檔案操作失敗'));tx.oncomplete=()=>dbx.close();tx.onerror=()=>{dbx.close();reject(tx.error||new Error('字體檔案操作失敗'))}}})}
 function fontFamilyFor(idValue){return 'WYWSavedFont_'+String(idValue||'').replace(/[^a-zA-Z0-9_]/g,'_')}
-const WYW_BUILTIN_FONTS=[{id:'__builtin_sans',title:'網站內建・預設無襯線',detail:'Inter／Noto Sans TC（網站正文與介面）',family:'Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif'},{id:'__builtin_serif',title:'網站內建・標題襯線',detail:'Georgia／Noto Serif TC（網站標題）',family:'Georgia, "Noto Serif TC", serif'},{id:'__builtin_mono',title:'網站內建・等寬字體',detail:'ui-monospace（編輯區等寬文字）',family:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'}];function wywBuiltinFont(id){return WYW_BUILTIN_FONTS.find(f=>f.id===id)||null}function wywBuiltinFontOptions(activeId){return WYW_BUILTIN_FONTS.map(f=>`<option value="${f.id}" ${activeId===f.id?'selected':''}>${f.title} · ${f.detail}</option>`).join('')}function wywBuiltinFontRows(activeId){return WYW_BUILTIN_FONTS.map(f=>`<div class='user-font-row' data-builtin-font-row='${f.id}'><div class='user-font-meta'><label style="font-family:${f.family.replace(/"/g,'&quot;')}">${f.title}</label><small>${f.detail}；在上方「目前使用字體」選擇${activeId===f.id?'（使用中）':''}</small></div></div>`).join('')}
+const WYW_BUILTIN_FONTS=[];function wywBuiltinFont(id){return WYW_BUILTIN_FONTS.find(f=>f.id===id)||null}function wywBuiltinFontOptions(activeId){return WYW_BUILTIN_FONTS.map(f=>`<option value="${f.id}" ${activeId===f.id?'selected':''}>${f.title} · ${f.detail}</option>`).join('')}function wywBuiltinFontRows(activeId){return WYW_BUILTIN_FONTS.map(f=>`<div class='user-font-row' data-builtin-font-row='${f.id}'><div class='user-font-meta'><label style="font-family:${f.family.replace(/"/g,'&quot;')}">${f.title}</label><small>${f.detail}；在上方「目前使用字體」選擇${activeId===f.id?'（使用中）':''}</small></div></div>`).join('')}
 async function activateUserFont(){const fonts=db.settings.customFonts||[];for(const item of fonts){if(userFontFaces.has(item.id))continue;try{let blob=await userFontStore('get',item.id);if(!blob&&window.__wywFontSyncEnsure)blob=await window.__wywFontSyncEnsure(item);if(!blob)continue;const url=URL.createObjectURL(blob),face=new FontFace(fontFamilyFor(item.id),`url("${url}")`);await face.load();document.fonts.add(face);userFontFaces.set(item.id,face);userFontUrls.set(item.id,url)}catch(error){console.warn('字體載入失敗：',item.fileName,error)}}const selected=fonts.find(x=>x.id===db.settings.activeFontId);const builtinFont=wywBuiltinFont(db.settings.activeFontId);document.documentElement.classList.toggle('wyw-has-custom-font',!!builtinFont||!!(selected&&userFontFaces.has(selected.id)));document.documentElement.style.setProperty('--site-font-family',builtinFont?builtinFont.family:selected&&userFontFaces.has(selected.id)?`"${fontFamilyFor(selected.id)}", Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif`:'Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif')}
 async function removeBuiltinFont(){try{const fonts=db.settings.customFonts||[];const i=fonts.findIndex(f=>f.id==='builtinJfHuninn');if(i>=0){fonts.splice(i,1);if(db.settings.activeFontId==='builtinJfHuninn')db.settings.activeFontId='';persist()}try{await userFontStore('delete','builtinJfHuninn')}catch(e){}localStorage.removeItem('wyw_builtin_font_jf_huninn_v1')}catch(e){console.warn('內建字體移除失敗',e)}}
 let wywAppliedUiScale=1,wywUiScaleObserver=null;
