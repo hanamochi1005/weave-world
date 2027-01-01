@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="590323b40daf">
+<meta name="wyw-build" content="251fc2f3f779">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5630,7 +5630,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='590323b40daf';
+var BUILD_STAMP='251fc2f3f779';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -5903,14 +5903,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <script>
 (function(){
+var appliedKey='';
 function apply(){
  var list=['todos','gallery','palette'];try{if(Array.isArray(db.settings.hiddenMenuPages))list=db.settings.hiddenMenuPages}catch(e){}
- ['gallery','palette','todos','settings'].forEach(function(pg){if(list.indexOf(pg)<0){var st=document.createElement('style');st.textContent='[data-page="'+pg+'"]{display:flex!important}';document.head.appendChild(st);}});
- list.forEach(function(pg){
-  document.querySelectorAll('[data-page="'+pg+'"]').forEach(function(el){el.style.display='none'});
- });
+ list=list.filter(function(pg){return pg!=='home'});
+ var key=list.join(',');
+ if(key===appliedKey)return;
+ appliedKey=key;
+ var old=document.getElementById('wywMenuLayoutStyle');if(old)old.remove();
+ var css='';
+ ['gallery','palette','todos','settings'].forEach(function(pg){if(list.indexOf(pg)<0)css+='[data-page="'+pg+'"]{display:flex!important}';});
+ list.forEach(function(pg){css+='[data-page="'+pg+'"]{display:none!important}';});
+ if(css){var st=document.createElement('style');st.id='wywMenuLayoutStyle';st.textContent=css;document.head.appendChild(st);}
 }
-new MutationObserver(apply).observe(document.documentElement,{childList:true,subtree:true});
+setInterval(apply,1000);
 document.addEventListener('click',function(e){
  var el=e.target.closest('[data-page]');if(!el)return;
  var list=['todos','gallery','palette'];try{if(Array.isArray(db.settings.hiddenMenuPages))list=db.settings.hiddenMenuPages}catch(err){}
